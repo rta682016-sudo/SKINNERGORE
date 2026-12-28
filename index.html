@@ -32,6 +32,7 @@ let size = 1;
 const SMALL = .38; // bot monkey height
 
 const box = new THREE.BoxGeometry(1,1,1), ball = new THREE.SphereGeometry(.5,12,8), mats = {};
+const smooth = new THREE.SphereGeometry(.5,18,14); // rounder pieces for monkeys
 const mat = c => c.isMaterial ? c : mats[c] || (mats[c] = new THREE.MeshLambertMaterial({color:c}));
 function part(parent, geo, c, x,y,z, sx,sy,sz){
   const m = new THREE.Mesh(geo, mat(c));
@@ -136,7 +137,7 @@ const hands = ['left','right'].map(side => {
     p(box, steel, 0,-.035,-.04, .01,.04,.012);       // trigger
     flash = p(ball, 0xffee33, 0,.06,-.82, .2,.2,.25); flash.visible = false;
   }
-  const [upper, lower] = [0,1].map(() => { const m = part(rig, ball, 0x45105a, 0,0,0, 1,1,1); m.visible = false; return m; });
+  const [upper, lower] = [0,1].map(() => { const m = part(rig, smooth, 0x45105a, 0,0,0, 1,1,1); m.visible = false; return m; });
   return {side, g, upper, lower, stuck:false, anchor:V(), n:V(), ctrl:null, held:null, vel:V(), last:V()};
 });
 
@@ -164,24 +165,31 @@ function weld(group){
     group.add(new THREE.Mesh(out, material));
   }
 }
+const sheen = {};
+const soft = c => sheen[c] || (sheen[c] = new THREE.MeshPhongMaterial({color:c, specular:0x1a1a1a, shininess:14}));
 function sculpt(k){
-  const g = new THREE.Group(), head = new THREE.Group(), skin = 0xd9a673, fur = furs[k];
-  part(g, ball, fur, 0,.55,0, .45,.55,.4);
-  part(g, ball, skin, 0,.52,.14, .3,.36,.16);
+  const g = new THREE.Group(), head = new THREE.Group(), skin = soft(0xd9a673), fur = soft(furs[k]);
+  const white = soft(0xffffff), black = soft(0x0a0a0a);
+  part(g, smooth, fur, 0,.55,0, .45,.56,.4);
+  part(g, smooth, skin, 0,.52,.135, .3,.37,.16);
   head.name = 'head'; head.position.y = .98; g.add(head);
-  part(head, ball, fur, 0,0,0, .42,.4,.4);
-  part(head, ball, skin, 0,-.06,.16, .26,.18,.16);
+  part(head, smooth, fur, 0,0,0, .43,.41,.41);
+  part(head, smooth, skin, 0,-.06,.155, .27,.19,.17);
   for(const s of [-1,1]){
-    part(head, ball, skin, s*.23,.05,0, .16,.18,.06);
-    part(head, ball, 0xffffff, s*.08,.06,.18, .09,.1,.05);
-    part(head, ball, 0x000000, s*.08,.06,.21, .04,.05,.02);
+    part(head, smooth, fur, s*.215,.05,-.01, .15,.18,.08);
+    part(head, smooth, skin, s*.23,.05,.01, .11,.13,.07);
+    part(head, smooth, skin, s*.075,.055,.15, .16,.17,.1);
+    part(head, smooth, white, s*.08,.06,.185, .09,.1,.05);
+    part(head, smooth, black, s*.08,.06,.212, .045,.055,.025);
     const arm = new THREE.Group(); arm.name = 'arm'; arm.position.set(s*.17,.7,0); g.add(arm);
-    part(arm, ball, fur, 0,0,0, .16,.16,.16); // shoulder sunk into the body
-    part(arm, ball, fur, s*.06,-.26,0, .12,.58,.12).rotation.z = s*.22;
-    part(arm, ball, skin, s*.12,-.53,0, .14,.12,.14);
+    part(arm, smooth, fur, 0,0,0, .17,.17,.17);
+    part(arm, new THREE.CapsuleGeometry(.062,.44,8,18), fur, s*.06,-.26,0, 1,1,1).rotation.z = s*.22;
+    part(arm, smooth, skin, s*.12,-.53,0, .15,.13,.15);
     weld(arm);
   }
-  for(let i=0;i<20;i++){ const t = i/19; part(g, ball, fur, 0,.32+Math.sin(t*4)*.25,-.13-t*.35, .09,.09,.09); }
+  const tail = new THREE.CatmullRomCurve3([V(0,.34,-.13), V(0,.16,-.3), V(0,.22,-.46), V(0,.44,-.48), V(0,.5,-.36)]);
+  part(g, new THREE.TubeGeometry(tail, 40, .042, 12), fur, 0,0,0, 1,1,1);
+  part(g, smooth, fur, 0,.5,-.36, .09,.09,.09);
   weld(head); weld(g);
   return g;
 }
@@ -224,7 +232,7 @@ function label(text, bg, fg){
 }
 const plane = new THREE.PlaneGeometry(1,1);
 part(scene, plane, label('BE THE MONSTER','#04240a','#6cff6c'), LX,4,PZ, 4,.75,1);
-const pals = [[-6,4.5],[5.5,2.5],[-6,-3]].map(([x,z]) => {
+const pals = [[5.5,4.8],[5.5,2.5],[-6,-3]].map(([x,z]) => {
   const {g} = buildMonkey(); g.scale.setScalar(1.5); g.position.set(LX+x,-.36,z);
   g.rotation.y = Math.atan2(-x, 3-z); scene.add(g); return g;
 });
@@ -257,9 +265,9 @@ part(scene, plane, label('SHREDDER','#222222','#ff6b6b'), HX,2.6,MZ, 2,.4,1);
 for(const h of hands){
   h.beast = new THREE.Group(); h.beast.add(...h.g.children); h.g.add(h.beast);
   h.monkey = new THREE.Group(); h.g.add(h.monkey);
-  part(h.monkey, ball, 0x66381a, 0,0,.01, .13,.11,.13);
-  part(h.monkey, ball, 0xd9a673, 0,-.02,-.03, .11,.07,.11);
-  for(const x of [-.035,0,.035]) part(h.monkey, ball, 0xd9a673, x,0,-.09, .035,.035,.07);
+  part(h.monkey, smooth, 0x66381a, 0,0,.01, .13,.11,.13);
+  part(h.monkey, smooth, 0xd9a673, 0,-.02,-.03, .11,.07,.11);
+  for(const x of [-.035,0,.035]) part(h.monkey, smooth, 0xd9a673, x,0,-.09, .035,.035,.07);
 }
 function makeHand(c, sx){
   const g = new THREE.Group();
@@ -1199,12 +1207,12 @@ function syncArena(){ // tell the host what you killed
 function makeAvatar(num){
   const g = new THREE.Group(), face = new THREE.Group(), grips = [new THREE.Group(), new THREE.Group()];
   scene.add(g); g.add(face, ...grips);
-  const body = part(g, ball, 0x66381a, 0,0,0, .44,.56,.36);
-  const tint = [body, part(face, ball, 0x66381a, 0,0,0, .36,.34,.34), ...grips.map(h => part(h, ball, 0x66381a, 0,0,0, .15,.15,.15))];
-  const arms = [0,1].map(() => part(g, ball, 0x66381a, 0,0,0, 1,1,1));
-  part(face, ball, 0xd9a673, 0,-.05,-.13, .22,.16,.12);
-  for(const s of [-1,1]){ part(face, ball, 0xffffff, s*.07,.05,-.15, .08,.09,.05); part(face, ball, 0x000000, s*.07,.05,-.175, .035,.045,.02); }
-  const ears = [-1,1].map(s => part(face, ball, 0xd9a673, s*.2,.04,0, .12,.15,.05));
+  const body = part(g, smooth, 0x66381a, 0,0,0, .44,.56,.36);
+  const tint = [body, part(face, smooth, 0x66381a, 0,0,0, .36,.34,.34), ...grips.map(h => part(h, smooth, 0x66381a, 0,0,0, .15,.15,.15))];
+  const arms = [0,1].map(() => part(g, smooth, 0x66381a, 0,0,0, 1,1,1));
+  part(face, smooth, 0xd9a673, 0,-.05,-.13, .22,.16,.12);
+  for(const s of [-1,1]){ part(face, smooth, 0xffffff, s*.07,.05,-.15, .08,.09,.05); part(face, smooth, 0x000000, s*.07,.05,-.175, .035,.045,.02); }
+  const ears = [-1,1].map(s => part(face, smooth, 0xd9a673, s*.2,.04,0, .12,.15,.05));
   const gun = gunModel.clone(), saw = makeSaw().g; gun.position.set(0,0,0); gun.rotation.set(0,0,0); grips[1].add(gun, saw);
   const tag = canvasMat(256,64); tag.mat.side = THREE.DoubleSide;
   tag.g.fillStyle = '#111111'; tag.g.fillRect(0,0,256,64); tag.g.fillStyle = '#ffffff'; tag.g.font = 'bold 40px sans-serif'; tag.g.textAlign = 'center'; tag.g.fillText('PLAYER ' + Number(num), 128, 46);
@@ -1462,6 +1470,22 @@ function changeLook(slot){
   try{ localStorage.setItem('beastLook', JSON.stringify(look)); }catch(e){}
 }
 
+// ---- Mirror: a reflected copy of you stands behind see-through glass ----
+const MX = LX-5.2, MIZ = 4.2;
+solid(new THREE.MeshBasicMaterial({color:0xcfeaff, transparent:true, opacity:.1, depthWrite:false}), MX,1.2,MIZ, .1,2.4,2.2);
+for(const s of [-1,1]) part(scene, box, 0xc9a227, MX,1.2,MIZ+s*1.14, .14,2.5,.09);
+part(scene, box, 0xc9a227, MX,2.43,MIZ, .14,.09,2.36);
+part(scene, plane, label('MIRROR','#1c1030','#e8b8ff'), MX,2.7,MIZ, 1.2,.23,1).rotation.y = Math.PI/2;
+const reflection = makeAvatar(1); reflection.g.visible = false;
+for(const c of reflection.face.children) if(c.geometry === plane) c.visible = false; // no backwards name tag
+function runMirror(){
+  const me = myState(), [x,,z] = me.h;
+  reflection.g.visible = mode === 'lobby' && x > MX && x < MX+2.75 && Math.abs(z-MIZ) < 1.5;
+  if(!reflection.g.visible) return;
+  const flip = ([x,y,z,qx,qy,qz,qw]) => [2*MX-x, y, z, qx,-qy,-qz,qw];
+  poseAvatar(reflection, {m:'lobby', c:look, h:flip(me.h), l:flip(me.r), r:flip(me.l)});
+}
+
 const clock = new THREE.Clock();
 renderer.setAnimationLoop((time, frame) => {
   const dt = Math.min(clock.getDelta(), .05);
@@ -1472,6 +1496,7 @@ renderer.setAnimationLoop((time, frame) => {
     runComputer();
     runNet(dt);
     runTag(dt);
+    runMirror();
     if(mode === 'lobby' && Math.abs(rig.position.x+head.x-LX) < 1.3 && Math.abs(rig.position.z+head.z-GZ) < .4 && rig.position.y+head.y < 3.4) enterTag();
     if(mode === 'lobby') pickMonster();
     if(mode === 'lobby' && Math.abs(rig.position.x+head.x-LX) < 1.3 && Math.abs(rig.position.z+head.z-PZ) < .4 && rig.position.y+head.y < 3.4) becomeMonster();
